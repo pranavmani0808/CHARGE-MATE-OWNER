@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Check, Phone, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ListState, PageTitle, when } from "@/components/AccountParts";
+import { SentStations, StationForm } from "@/components/OwnStation";
 import { SignIn } from "@/components/SignIn";
 import { StaffStatus } from "@/components/StaffStatus";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,7 @@ function Stations({ userId, asked }: { userId: string; asked: Station | undefine
   const approved = claims.data?.filter((c) => c.status === "approved") ?? [];
   const others = claims.data?.filter((c) => c.status !== "approved") ?? [];
   const [adding, setAdding] = useState(false);
+  const [own, setOwn] = useState(false);
 
   if (!claims.data)
     return (
@@ -89,12 +91,24 @@ function Stations({ userId, asked }: { userId: string; asked: Station | undefine
       {others.map((c) => (
         <Waiting key={c.id} claim={c} />
       ))}
-      {adding || isNew || !claims.data.length ? (
-        <ClaimForm asked={isNew ? asked : undefined} onDone={() => setAdding(false)} />
+      <SentStations userId={userId} />
+      {own ? (
+        <StationForm userId={userId} onDone={() => setOwn(false)} />
+      ) : adding || isNew || !claims.data.length ? (
+        <ClaimForm
+          asked={isNew ? asked : undefined}
+          onDone={() => setAdding(false)}
+          onNew={() => setOwn(true)}
+        />
       ) : (
-        <Button variant="outline" onClick={() => setAdding(true)}>
-          Add another station
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            Pick another listed station
+          </Button>
+          <Button variant="outline" onClick={() => setOwn(true)}>
+            Add a station that is not listed
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -607,7 +621,15 @@ function PhoneForm({ stationId, live }: { stationId: string; live: StationLive |
   );
 }
 
-function ClaimForm({ asked, onDone }: { asked: Station | undefined; onDone: () => void }) {
+function ClaimForm({
+  asked,
+  onDone,
+  onNew,
+}: {
+  asked: Station | undefined;
+  onDone: () => void;
+  onNew: () => void;
+}) {
   const [station, setStation] = useState(asked);
   const [query, setQuery] = useState("");
   const client = useQueryClient();
@@ -643,12 +665,6 @@ function ClaimForm({ asked, onDone }: { asked: Station | undefined; onDone: () =
       proof: text("proof"),
     });
   };
-  const notListed = (
-    <a href={`${DRIVER_SITE}/for-stations#contact`} className="underline">
-      Ask us to add it
-    </a>
-  );
-
   if (!station)
     return (
       <section>
@@ -689,7 +705,13 @@ function ClaimForm({ asked, onDone }: { asked: Station | undefined; onDone: () =
             )}
           </ul>
         )}
-        <p className="mt-4 text-sm text-muted-foreground">Not in the list? {notListed}.</p>
+        <p className="mt-4 text-sm text-muted-foreground">
+          Not in the list?{" "}
+          <button type="button" className="cursor-pointer underline" onClick={onNew}>
+            Add it with photos
+          </button>
+          .
+        </p>
       </section>
     );
 
